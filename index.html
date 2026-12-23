@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#10151d" />
+  <title>Relay — Screen casting</title>
+  <style>
+    :root {
+      --bg: #10151d;
+      --panel: #171e28;
+      --panel-2: #1c2531;
+      --line: rgba(255,255,255,.09);
+      --text: #f5f7fa;
+      --muted: #9aa6b5;
+      --soft: #c6ced8;
+      --lime: #c8f36a;
+      --lime-dark: #18220a;
+      --blue: #87b8ff;
+      --red: #ff8d8d;
+      --shadow: 0 22px 70px rgba(0,0,0,.28);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: var(--text); background: radial-gradient(ellipse at 55% -20%, #263448 0, transparent 47%), var(--bg); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .shell { min-height: 100vh; max-width: 1440px; margin: auto; padding: 0 48px 44px; }
+    header { height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .brand { display: flex; align-items: center; gap: 11px; color: var(--text); font-size: 18px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-mark { position: relative; width: 30px; height: 30px; border-radius: 10px; background: var(--lime); display: grid; place-items: center; }
+    .brand-mark:before,.brand-mark:after { content:""; position:absolute; border:1.5px solid #17200b; border-radius:50%; width:14px;height:14px; }
+    .brand-mark:after { width:7px;height:7px; background:#17200b; }
+    .top-actions { display:flex; align-items:center; gap:18px; color:var(--muted); font-size:13px; }
+    .demo-pill { border:1px solid var(--line); border-radius:99px; padding:7px 11px; color:var(--soft); background:rgba(255,255,255,.025); }
+    main { max-width: 1040px; margin: 0 auto; }
+    .hero { padding: 68px 0 38px; text-align:center; }
+    .eyebrow { margin: 0 0 14px; color:var(--lime); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.16em; }
+    h1 { margin:0 auto; max-width:760px; font-size:clamp(38px, 6vw, 64px); line-height:1.03; letter-spacing:-.065em; font-weight:680; }
+    .hero-copy { color:var(--muted); font-size:16px; line-height:1.65; max-width:575px; margin:18px auto 0; }
+    .workspace { display:grid; grid-template-columns: 1.07fr .93fr; gap:18px; align-items:stretch; }
+    .card { background:linear-gradient(160deg, rgba(255,255,255,.045), transparent 40%), var(--panel); border:1px solid var(--line); border-radius:20px; box-shadow:var(--shadow); }
+    .start-card { padding:28px; }
+    .card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+    .card h2 { margin:0; font-size:18px; letter-spacing:-.025em; }
+    .card p { color:var(--muted); line-height:1.55; font-size:13px; margin:7px 0 0; }
+    .step-count { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; }
+    .role-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:24px; }
+    .role { text-align:left; border:1px solid var(--line); border-radius:15px; background:#1b2430; padding:17px; color:var(--text); min-height:150px; transition:.18s ease; }
+    .role:hover { border-color:rgba(200,243,106,.56); transform:translateY(-2px); background:#202b38; }
+    .role-icon { display:grid; place-items:center; width:36px;height:36px; border-radius:11px; background:rgba(200,243,106,.11); color:var(--lime); margin-bottom:20px; }
+    .role b { display:block; font-size:14px; }
+    .role small { display:block; color:var(--muted); font-size:12px; line-height:1.45; margin-top:6px; }
+    .divider { height:1px; background:var(--line); margin:22px 0 18px; }
+    .join-row { display:flex; align-items:center; gap:12px; }
+    .join-copy { flex:1; }
+    .join-copy strong { display:block; font-size:13px; }
+    .join-copy span { color:var(--muted); font-size:12px; display:block; margin-top:4px; }
+    .btn { border:0; border-radius:10px; padding:11px 15px; font-size:12px; font-weight:750; transition:.15s ease; }
+    .btn:hover { filter:brightness(1.06); transform:translateY(-1px); }
+    .btn-primary { color:#11180a; background:var(--lime); }
+    .btn-secondary { color:var(--text); background:#273240; border:1px solid var(--line); }
+    .btn-quiet { color:var(--soft); background:transparent; padding:9px 10px; }
+    .btn-danger { color:#ffb6b6; background:rgba(255,88,88,.1); border:1px solid rgba(255,88,88,.2); }
+    .side-card { padding:25px; display:flex; flex-direction:column; }
+    .side-top { display:flex; align-items:center; justify-content:space-between; }
+    .live-badge { color:var(--lime); background:rgba(200,243,106,.1); border:1px solid rgba(200,243,106,.17); border-radius:99px; padding:6px 9px; text-transform:uppercase; letter-spacing:.09em; font-size:9px; font-weight:800; }
+    .screen-illustration { margin:25px auto 20px; width:min(100%, 390px); aspect-ratio:1.7; border-radius:14px; padding:8px; background:linear-gradient(145deg,#384655,#1a222b); border:1px solid #465463; box-shadow:0 14px 35px rgba(0,0,0,.25); }
+    .screen-inner { height:100%; display:grid; place-items:center; border-radius:8px; overflow:hidden; position:relative; background:linear-gradient(137deg,#273543,#111821 70%); }
+    .screen-inner:before { content:""; position:absolute; width:170px;height:170px; right:-42px;top:-70px; border-radius:50%; background:rgba(135,184,255,.16); filter:blur(3px); }
+    .screen-inner:after { content:""; position:absolute; width:180px;height:180px; left:-100px;bottom:-120px; border-radius:50%; background:rgba(200,243,106,.15); }
+    .screen-content { position:relative; z-index:1; text-align:center; }
+    .screen-logo { display:flex; align-items:center; justify-content:center; gap:7px; color:#fff; font-weight:750; font-size:13px; letter-spacing:-.03em; }
+    .screen-logo span { color:var(--lime); }
+    .screen-content p { font-size:10px; margin-top:9px; color:#aab6c3; }
+    .stand { width:80px;height:7px;background:#384655;border-radius:0 0 4px 4px;margin:-1px auto 0; }
+    .stand-base { width:125px;height:5px;background:#303d49;border-radius:50%;margin:3px auto 0; }
+    .stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:auto; }
+    .stat { padding:13px 14px; border:1px solid var(--line); background:rgba(255,255,255,.025); border-radius:12px; }
+    .stat strong { display:block;font-size:18px;letter-spacing:-.04em; }
+    .stat span { color:var(--muted);font-size:10px;display:block;margin-top:4px; }
+    .footer-note { margin:17px auto 0; color:#778393; text-align:center; max-width:700px; font-size:10px; line-height:1.5; }
+    .subpage { max-width:790px; margin:38px auto 0; }
+    .back { color:var(--muted); border:0;background:none;padding:0;margin-bottom:20px;font-size:12px; }
+    .flow-card { padding:28px; }
+    .progress { display:flex; gap:6px; margin:22px 0 27px; }
+    .progress i { height:3px; flex:1; background:#303b48; border-radius:5px; }
+    .progress i.done { background:var(--lime); }
+    .form-label { color:var(--soft); display:block; font-size:11px; font-weight:700; margin:17px 0 7px; }
+    .input { width:100%; border:1px solid #354150; background:#111821; color:var(--text); padding:12px 13px; border-radius:10px; outline:none; font-size:13px; }
+    .input:focus { border-color:rgba(200,243,106,.65); box-shadow:0 0 0 3px rgba(200,243,106,.08); }
+    .form-row { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
+    .actions { display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:23px; }
+    .hint { color:var(--muted);font-size:11px;line-height:1.5; }
+    .mode-grid { display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:24px; }
+    .mode-card { text-align:left; background:#1b2430;color:var(--text);border:1px solid var(--line);border-radius:15px;padding:18px; }
+    .mode-card:hover { border-color:rgba(200,243,106,.6); }
+    .mode-card .mode-tag { display:inline-block; font-size:9px; text-transform:uppercase; letter-spacing:.11em; font-weight:800; color:var(--lime); }
+    .mode-card strong { display:block;margin-top:14px;font-size:15px; }
+    .mode-card p { font-size:12px; }
+    .mode-card .mode-arrow { display:block;color:var(--lime);margin-top:22px;font-size:12px;font-weight:800; }
+    .code-layout { display:grid;grid-template-columns:1fr .8fr;gap:17px;margin-top:24px; }
+    .code-box { background:#101720;border:1px solid var(--line);border-radius:16px;padding:21px;text-align:center; }
+    .code-label { color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-weight:800;font-size:9px; }
+    .code { font-variant-numeric:tabular-nums; letter-spacing:.2em; margin:15px 0 9px; font-size:clamp(31px,5vw,43px);font-weight:750; }
+    .code-caption { font-size:11px;color:var(--muted); }
+    .status { display:flex;align-items:center;gap:8px;color:#b7c3d0;font-size:11px;margin-top:19px; }
+    .dot { height:7px;width:7px;background:var(--lime);border-radius:50%;box-shadow:0 0 12px rgba(200,243,106,.6); }
+    .info-box { border:1px solid var(--line);background:#1c2530;border-radius:14px;padding:17px; }
+    .info-box h3 { margin:0;font-size:12px; }
+    .info-box p { font-size:11px;line-height:1.55; }
+    .screen-list { margin-top:13px;display:grid;gap:7px; }
+    .screen-row { display:flex;align-items:center;justify-content:space-between;padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.035);font-size:11px; }
+    .screen-row small { color:var(--muted); }
+    .source-code { display:flex;gap:9px;margin-top:19px; }
+    .source-code .input { font-size:18px;letter-spacing:.22em;text-align:center;font-variant-numeric:tabular-nums; }
+    .connected-panel { padding:20px; border:1px solid rgba(200,243,106,.22); background:rgba(200,243,106,.055); border-radius:15px; margin-top:22px; }
+    .connected-title { display:flex;align-items:center;gap:8px;font-size:14px;font-weight:750; }
+    .connected-panel p { font-size:12px; }
+    .screen-list.large .screen-row { padding:13px; }
+    .empty-state { color:var(--muted);font-size:11px;text-align:center;padding:12px; }
+    .notice { margin-top:18px;padding:11px 12px;border:1px solid rgba(135,184,255,.18);border-radius:10px;background:rgba(135,184,255,.055);color:#b5c9e3;font-size:10px;line-height:1.5; }
+    .toast { position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#e7f9ba;color:#1b260d;padding:10px 15px;border-radius:10px;font-size:12px;font-weight:750;box-shadow:var(--shadow);transition:.25s ease;z-index:10; }
+    .toast.show { opacity:1;transform:translate(-50%,0); }
+    .small-link { color:var(--lime);border:0;background:none;padding:0;font-size:11px;font-weight:700; }
+    .session-screen { position:relative; }
+    .session-screen .remove { position:absolute;right:8px;top:6px;opacity:0; }
+    .session-screen:hover .remove { opacity:1; }
+    .right { margin-left:auto; }
+    .hidden { display:none !important; }
+    @media(max-width:760px) {
+      .shell { padding:0 20px 30px; }
+      header { height:68px; }
+      .hero { padding:47px 0 28px; }
+      .workspace { grid-template-columns:1fr; }
+      .side-card { min-height:360px; }
+      .code-layout { grid-template-columns:1fr; }
+    }
+    @media(max-width:480px) {
+      .top-actions .help { display:none; }
+      .role-grid,.mode-grid,.form-row { grid-template-columns:1fr; }
+      .role { min-height:125px; }
+      .flow-card,.start-card,.side-card { padding:21px; }
+      .actions { align-items:flex-start;flex-direction:column; }
+      .actions .btn { width:100%; }
+      .join-row { align-items:flex-start;flex-direction:column; }
+      .join-row .btn { width:100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand"><span class="brand-mark" aria-hidden="true"></span>relay</div>
+      <div class="top-actions"><span class="help">Screen sharing, made simple</span><span class="demo-pill">Interactive prototype</span></div>
+    </header>
+    <main id="app"></main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script>
+    const KEY = 'relay_castflow_demo_v1';
+    const app = document.getElementById('app');
+    const toastEl = document.getElementById('toast');
+    let toastTimer;
+    let current = { page: 'home', role: null, name: '', email: '', deviceName: '', mode: null, receiverId: null, connectedIds: [] };
+    let db = loadDb();
+
+    function loadDb() {
+      try {
+        return JSON.parse(localStorage.getItem(KEY)) || { publicCode: '', publicScreens: [], privateScreens: [] };
+      } catch { return { publicCode: '', publicScreens: [], privateScreens: [] }; }
+    }
+    function saveDb() {
+      try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* In-memory demo still works when storage is unavailable. */ }
+      window.dispatchEvent(new Event('relay-db-change'));
+    }
+    window.addEventListener('storage', e => { if (e.key === KEY) { db = loadDb(); render(); } });
+    window.addEventListener('relay-db-change', () => { db = loadDb(); render(); });
+    function randomCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
+    function esc(str) { return String(str || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function toast(msg) {
+      toastEl.textContent = msg; toastEl.classList.add('show');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2400);
+    }
+    function publicScreens() { return db.publicScreens || []; }
+    function privateScreens() { return db.privateScreens || []; }
+    function allScreens() { return [...publicScreens(), ...privateScreens()]; }
+    function updateScreen(id, updater) {
+      const list = db.publicScreens.some(s => s.id === id) ? 'publicScreens' : 'privateScreens';
+      db[list] = (db[list] || []).map(s => s.id === id ? updater(s) : s); saveDb();
+    }
+    function render() {
+      if (current.page === 'home') return renderHome();
+      if (current.page === 'account') return renderAccount();
+      if (current.page === 'mode') return renderMode();
+      if (current.page === 'receiver') return renderReceiver();
+      if (current.page === 'source') return renderSource();
+      renderHome();
+    }
+    function renderHome() {
+      const active = allScreens().filter(s => s.connected);
+      app.innerHTML = `
+        <section class="hero">
+          <p class="eyebrow">One link. Every screen.</p>
+          <h1>Bring your screens<br>into the same room.</h1>
+          <p class="hero-copy">Cast to a single display or share one source across a whole room. Start on a TV or laptop, then pair with a short code.</p>
+        </section>
+        <section class="workspace">
+          <div class="card start-card">
+            <div class="card-head"><div><h2>Start a session</h2><p>Choose how this device will be used.</p></div><span class="step-count">GET STARTED</span></div>
+            <div class="role-grid">
+              <button class="role" onclick="startRole('receiver')"><span class="role-icon">${icon('monitor')}</span><b>Receiving screen</b><small>Show a pairing code on this TV or laptop.</small></button>
+              <button class="role" onclick="startRole('source')"><span class="role-icon">${icon('cast')}</span><b>Casting source</b><small>Enter a code and choose what to share.</small></button>
+            </div>
+            <div class="divider"></div>
+            <div class="join-row"><div class="join-copy"><strong>Already have a pairing code?</strong><span>Sign in and connect to a receiving screen.</span></div><button class="btn btn-secondary" onclick="startRole('source')">Enter a code ${icon('arrow')}</button></div>
+          </div>
+          <aside class="card side-card">
+            <div class="side-top"><div><h2>Ready when you are</h2><p>Connect one screen or a whole space.</p></div><span class="live-badge">${active.length ? 'LIVE' : 'READY'}</span></div>
+            <div class="screen-illustration"><div class="screen-inner"><div class="screen-content"><div class="screen-logo"><span class="brand-mark" style="width:21px;height:21px;border-radius:7px;transform:scale(.75)"></span>relay <span>together</span></div><p>Your next big idea looks good here.</p></div></div></div>
+            <div class="stand"></div><div class="stand-base"></div>
+            <div class="stats"><div class="stat"><strong>${allScreens().length}</strong><span>receiving screens in this demo</span></div><div class="stat"><strong>${active.length}</strong><span>currently connected</span></div></div>
+          </aside>
+        </section>
+        <p class="footer-note">Prototype note: pairing state is shared between tabs on this browser. Secure accounts and actual video streaming require a server and streaming service.</p>`;
+    }
+    function startRole(role) { current.role = role; current.page = 'account'; render(); }
+    function renderAccount() {
+      const receiving = current.role === 'receiver';
+      app.innerHTML = `<div class="subpage"><button class="back" onclick="goHome()">← Back</button><div class="card flow-card">
+        <span class="step-count">STEP 1 OF ${receiving ? '3' : '2'}</span><h2 style="margin-top:10px">${receiving ? 'Set up this receiving screen' : 'Sign in to cast'}</h2>
+        <p>${receiving ? 'Create an account or sign in to prepare this display for a cast.' : 'Use your account to connect to a receiving screen.'}</p>
+        <div class="progress"><i class="done"></i><i></i><i></i></div>
+        <div class="form-row"><div><label class="form-label" for="accountName">Your name</label><input class="input" id="accountName" placeholder="e.g. Alex Morgan" value="${esc(current.name)}" autocomplete="name"></div><div><label class="form-label" for="accountEmail">Email address</label><input class="input" id="accountEmail" type="email" placeholder="you@example.com" value="${esc(current.email)}" autocomplete="email"></div></div>
+        <label class="form-label" for="accountPassword">Password</label><input class="input" id="accountPassword" type="password" placeholder="At least 8 characters" autocomplete="current-password">
+        <div class="notice">This prototype checks the form only. It does not save your password or create a real account.</div>
+        <div class="actions"><span class="hint">By continuing, you can pair this device with a code.</span><button class="btn btn-primary" onclick="continueAccount()">Continue ${icon('arrow')}</button></div>
+      </div></div>`;
+    }
+    function continueAccount() {
+      const name = document.getElementById('accountName').value.trim();
+      const email = document.getElementById('accountEmail').value.trim();
+      const password = document.getElementById('accountPassword').value;
+      if (!name || !/^\S+@\S+\.\S+$/.test(email) || password.length < 8) { toast('Enter your name, a valid email, and an 8-character password.'); return; }
+      current.name = name; current.email = email;
+      if (current.role === 'receiver') { current.page = 'mode'; render(); }
+      else { current.page = 'source'; current.connectedIds = []; render(); }
+    }
+    function renderMode() {
+      app.innerHTML = `<div class="subpage"><button class="back" onclick="current.page='account';render()">← Back</button><div class="card flow-card">
+        <span class="step-count">STEP 2 OF 3</span><h2 style="margin-top:10px">Choose a casting mode</h2><p>Pick whether this screen should join a shared room or pair privately with one source.</p>
+        <div class="progress"><i class="done"></i><i class="done"></i><i></i></div>
+        <label class="form-label" for="displayName">Name this screen</label><input class="input" id="displayName" placeholder="e.g. Lobby TV or Meeting Room display" maxlength="40">
+        <div class="mode-grid">
+          <button class="mode-card" onclick="chooseMode('public')"><span class="mode-tag">One source → many screens</span><strong>Public Cast</strong><p>All screens in the same public session show the same code and receive one source together.</p><span class="mode-arrow">Set up public screen →</span></button>
+          <button class="mode-card" onclick="chooseMode('private')"><span class="mode-tag">One source → one screen</span><strong>Private Cast</strong><p>This screen gets its own code. Different people can pair with individual displays.</p><span class="mode-arrow">Set up private screen →</span></button>
+        </div>
+        <div class="notice">Public screens in this prototype join the shared “Main Room” session. In a real app, an admin would manage the room and its displays.</div>
+      </div></div>`;
+    }
+    function chooseMode(mode) {
+      current.mode = mode;
+      const name = (document.getElementById('displayName')?.value || '').trim();
+      current.deviceName = name || `${mode === 'public' ? 'Room' : 'Private'} Screen ${mode === 'public' ? publicScreens().length + 1 : privateScreens().length + 1}`;
+      const id = `${Date.now()}-${Math.random().toString(16).slice(2,7)}`;
+      if (mode === 'public') {
+        if (!db.publicCode) db.publicCode = randomCode();
+        current.receiverId = id;
+        db.publicScreens = [...publicScreens(), { id, name: current.deviceName, mode: 'public', code: db.publicCode, connected: false, source: '' }];
+      } else {
+        const code = uniquePrivateCode();
+        current.receiverId = id;
+        db.privateScreens = [...privateScreens(), { id, name: current.deviceName, mode: 'private', code, connected: false, source: '' }];
+      }
+      saveDb(); current.page = 'receiver'; render();
+    }
+    function uniquePrivateCode() {
+      let code = randomCode();
+      while (allScreens().some(s => s.code === code)) code = randomCode();
+      return code;
+    }
+    function renderReceiver() {
+      const receiver = allScreens().find(s => s.id === current.receiverId);
+      if (!receiver) { current.page='home'; render(); return; }
+      const targets = receiver.mode === 'public' ? publicScreens() : [receiver];
+      const active = targets.filter(s => s.connected);
+      app.innerHTML = `<div class="subpage"><button class="back" onclick="leaveReceiver()">← Home</button><div class="card flow-card">
+        <div class="card-head"><div><span class="step-count">RECEIVING SCREEN · ${receiver.mode.toUpperCase()} CAST</span><h2 style="margin-top:10px">${esc(receiver.name)} is ready</h2><p>Keep this screen open while the source connects.</p></div><span class="live-badge">${receiver.connected ? 'CONNECTED' : 'WAITING'}</span></div>
+        <div class="progress"><i class="done"></i><i class="done"></i><i class="done"></i></div>
+        <div class="code-layout"><div class="code-box"><div class="code-label">${receiver.mode === 'public' ? 'Shared room pairing code' : 'Private pairing code'}</div><div class="code">${receiver.code.slice(0,3)} ${receiver.code.slice(3)}</div><div class="code-caption">Enter this code on the casting source</div><div class="status"><span class="dot"></span>${receiver.connected ? `Connected to ${esc(receiver.source)}` : 'Waiting for a source to pair'}</div></div>
+          <div class="info-box"><h3>${receiver.mode === 'public' ? 'Shared session' : 'Private connection'}</h3><p>${receiver.mode === 'public' ? 'Every screen in Main Room displays this same code. One admin source can connect the whole group.' : 'Only the source that enters this screen’s code can pair with it.'}</p>
+          <div class="screen-list">${targets.length ? targets.map(s => `<div class="screen-row"><span>${icon('monitor')} &nbsp;${esc(s.name)}</span><small>${s.connected ? 'Connected' : 'Waiting'}</small></div>`).join('') : '<div class="empty-state">No receiving screens yet.</div>'}</div>
+          ${receiver.mode === 'public' ? '<button class="small-link" style="margin-top:13px" onclick="addPublicScreen()">+ Add another screen to Main Room</button>' : ''}</div>
+        </div>
+        <div class="actions"><span class="hint">Codes are visible only on this screen and expire when the session ends.</span><button class="btn ${receiver.connected ? 'btn-danger' : 'btn-secondary'}" onclick="${receiver.connected ? `disconnectReceiver('${receiver.id}')` : `leaveReceiver()`}">${receiver.connected ? 'Disconnect source' : 'End receiving session'}</button></div>
+      </div></div>`;
+    }
+    function addPublicScreen() {
+      const name = `Room Screen ${publicScreens().length + 1}`;
+      const id = `${Date.now()}-${Math.random().toString(16).slice(2,7)}`;
+      db.publicScreens = [...publicScreens(), { id, name, mode:'public', code: db.publicCode, connected: false, source: '' }]; saveDb(); toast('Screen added to Main Room.'); render();
+    }
+    function leaveReceiver() {
+      if (!current.receiverId) { goHome(); return; }
+      const s = allScreens().find(x => x.id === current.receiverId);
+      if (s) {
+        const listKey = s.mode === 'public' ? 'publicScreens' : 'privateScreens';
+        db[listKey] = db[listKey].filter(x => x.id !== s.id);
+        if (s.mode === 'public' && db.publicScreens.length === 0) db.publicCode = '';
+        saveDb();
+      }
+      goHome();
+    }
+    function disconnectReceiver(id) {
+      const s = allScreens().find(x => x.id === id); if (!s) return;
+      if (s.mode === 'public') db.publicScreens = publicScreens().map(x => ({...x, connected:false, source:''}));
+      else db.privateScreens = privateScreens().map(x => x.id === id ? {...x, connected:false, source:''} : x);
+      saveDb(); toast('Casting disconnected.'); render();
+    }
+    function renderSource() {
+      const ids = current.connectedIds || [];
+      const connected = ids.map(id => allScreens().find(s => s.id === id)).filter(Boolean).filter(s => s.connected);
+      app.innerHTML = `<div class="subpage"><button class="back" onclick="goHome()">← Home</button><div class="card flow-card">
+        <span class="step-count">CASTING SOURCE</span><h2 style="margin-top:10px">Connect to a screen</h2><p>Enter the six-digit code displayed on the receiving screen. Public codes connect the whole room.</p>
+        <div class="source-code"><input class="input" id="pairCode" type="text" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="Six-digit pairing code"><button class="btn btn-primary" onclick="pairSource()">Find screen ${icon('arrow')}</button></div>
+        <div class="notice">You’ll review the destination before sharing. A browser’s screen-share permission is required to start a real cast.</div>
+        <div id="pairResult"></div>
+        ${connected.length ? `<div class="connected-panel"><div class="connected-title"><span class="dot"></span>Demo cast connected</div><p>${connected.length === 1 ? 'Your source is paired with this receiving screen.' : `Your source is paired with all ${connected.length} receiving screens in Main Room.`}</p><div class="screen-list large">${connected.map(s => `<div class="screen-row"><span>${icon('monitor')} &nbsp;${esc(s.name)}</span><small>${s.mode === 'public' ? 'Public' : 'Private'}</small></div>`).join('')}</div><div class="actions"><span class="hint">This prototype simulates pairing; it does not transmit video.</span><button class="btn btn-danger" onclick="disconnectSource()">Stop casting</button></div></div>` : ''}
+      </div></div>`;
+      document.getElementById('pairCode')?.addEventListener('input', e => e.target.value = e.target.value.replace(/\D/g,'').slice(0,6));
+    }
+    function pairSource() {
+      const code = document.getElementById('pairCode').value.trim();
+      const box = document.getElementById('pairResult');
+      if (!/^\d{6}$/.test(code)) { toast('Enter the six-digit code shown on a screen.'); return; }
+      let matches;
+      if (db.publicCode && code === db.publicCode) matches = publicScreens();
+      else matches = privateScreens().filter(s => s.code === code);
+      if (!matches.length) { box.innerHTML = `<div class="notice" style="border-color:rgba(255,141,141,.2);color:#ffb6b6;background:rgba(255,88,88,.05)">No active screen found for that code. Check the code on the receiving display and try again.</div>`; return; }
+      const targetIds = JSON.stringify(matches.map(s=>s.id)).replaceAll('"', '&quot;');
+      box.innerHTML = `<div class="connected-panel"><div class="connected-title">${matches.length > 1 ? 'Public room found' : 'Receiving screen found'}</div><p>${matches.length > 1 ? `This will connect to all ${matches.length} screens in Main Room.` : `This will connect to ${esc(matches[0].name)}.`} Choose what to share and confirm to start.</p><div class="screen-list large">${matches.map(s=>`<div class="screen-row"><span>${icon('monitor')} &nbsp;${esc(s.name)}</span><small>${s.mode === 'public' ? 'Public session' : 'Private screen'}</small></div>`).join('')}</div><div class="actions"><span class="hint">Only continue if these are your intended displays.</span><button class="btn btn-primary" onclick="confirmPair(${targetIds})">Approve &amp; start demo cast</button></div></div>`;
+    }
+    function confirmPair(ids) {
+      const displayName = current.name || 'Casting source';
+      ids.forEach(id => updateScreen(id, s => ({...s, connected:true, source:displayName})));
+      current.connectedIds = ids; toast('Paired. Demo cast is active.'); render();
+    }
+    function disconnectSource() {
+      (current.connectedIds || []).forEach(id => updateScreen(id, s => ({...s, connected:false, source:''})));
+      current.connectedIds = []; toast('Casting stopped.'); render();
+    }
+    function goHome() { current = { page:'home', role:null, name:'', email:'', deviceName:'', mode:null, receiverId:null, connectedIds:[] }; db=loadDb(); render(); }
+    function icon(type) {
+      const paths = {
+        monitor:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+        cast:'<path d="M2 17a5 5 0 0 1 5 5M2 12a10 10 0 0 1 10 10M2 7a15 15 0 0 1 15 15"/><path d="M18 4h3a1 1 0 0 1 1 1v11"/>',
+        arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>'
+      };
+      return `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px">${paths[type] || ''}</svg>`;
+    }
+    render();
+  </script>
+</body>
+</html>
