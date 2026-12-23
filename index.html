@@ -323,7 +323,7 @@
       app.innerHTML = `<div class="subpage"><button class="back" onclick="goHome()">← Home</button><div class="card flow-card">
         <span class="step-count">CASTING SOURCE</span><h2 style="margin-top:10px">Connect to a screen</h2><p>Enter the six-digit code displayed on the receiving screen. Public codes connect the whole room.</p>
         <div class="source-code"><input class="input" id="pairCode" type="text" inputmode="numeric" maxlength="6" placeholder="000000" aria-label="Six-digit pairing code"><button class="btn btn-primary" onclick="pairSource()">Find screen ${icon('arrow')}</button></div>
-        <div class="notice">You’ll review the destination before sharing. A browser’s screen-share permission is required to start a real cast.</div>
+        <div class="notice">Demo pairing is shared only between tabs in the same browser. A TV and laptop cannot find each other yet; that needs shared backend storage. Real casting also needs a streaming service.</div>
         <div id="pairResult"></div>
         ${connected.length ? `<div class="connected-panel"><div class="connected-title"><span class="dot"></span>Demo cast connected</div><p>${connected.length === 1 ? 'Your source is paired with this receiving screen.' : `Your source is paired with all ${connected.length} receiving screens in Main Room.`}</p><div class="screen-list large">${connected.map(s => `<div class="screen-row"><span>${icon('monitor')} &nbsp;${esc(s.name)}</span><small>${s.mode === 'public' ? 'Public' : 'Private'}</small></div>`).join('')}</div><div class="actions"><span class="hint">This prototype simulates pairing; it does not transmit video.</span><button class="btn btn-danger" onclick="disconnectSource()">Stop casting</button></div></div>` : ''}
       </div></div>`;
@@ -336,7 +336,7 @@
       let matches;
       if (db.publicCode && code === db.publicCode) matches = publicScreens();
       else matches = privateScreens().filter(s => s.code === code);
-      if (!matches.length) { box.innerHTML = `<div class="notice" style="border-color:rgba(255,141,141,.2);color:#ffb6b6;background:rgba(255,88,88,.05)">No active screen found for that code. Check the code on the receiving display and try again.</div>`; return; }
+      if (!matches.length) { box.innerHTML = `<div class="notice" style="border-color:rgba(255,141,141,.2);color:#ffb6b6;background:rgba(255,88,88,.05)">This browser can’t find that code. Check for a typo. If the code is on a different TV or device, this demo can’t pair across devices yet because it has no shared backend.</div>`; return; }
       const targetIds = JSON.stringify(matches.map(s=>s.id)).replaceAll('"', '&quot;');
       box.innerHTML = `<div class="connected-panel"><div class="connected-title">${matches.length > 1 ? 'Public room found' : 'Receiving screen found'}</div><p>${matches.length > 1 ? `This will connect to all ${matches.length} screens in Main Room.` : `This will connect to ${esc(matches[0].name)}.`} Choose what to share and confirm to start.</p><div class="screen-list large">${matches.map(s=>`<div class="screen-row"><span>${icon('monitor')} &nbsp;${esc(s.name)}</span><small>${s.mode === 'public' ? 'Public session' : 'Private screen'}</small></div>`).join('')}</div><div class="actions"><span class="hint">Only continue if these are your intended displays.</span><button class="btn btn-primary" onclick="confirmPair(${targetIds})">Approve &amp; start demo cast</button></div></div>`;
     }
