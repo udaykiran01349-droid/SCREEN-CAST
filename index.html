@@ -119,8 +119,9 @@ async function offerScreen(id){
 }
 function castList(screens=[]){
  const list=document.querySelector('#castList'),status=document.querySelector('#castStatus');if(!list)return;
- list.innerHTML=screens.map(s=>'<div class="item"><span>'+esc(s.name)+'</span><small>'+esc(peers.get(s.id)?.connectionState||'connecting')+'</small></div>').join('');
- if(status)status.textContent=screens.length?'Sharing with '+screens.length+' screen'+(screens.length===1?'':'s')+'.':'Waiting for receiving screens to accept or come online.';
+ const connected=screens.filter(s=>peers.get(s.id)?.connectionState==='connected').length;
+ list.innerHTML=screens.map(s=>{const state=peers.get(s.id)?.connectionState;return '<div class="item"><span>'+esc(s.name)+'</span><small>'+esc(state==='connected'?'Connected':state==='failed'?'Failed':'Connecting')+'</small></div>'}).join('');
+ if(status)status.textContent=connected?'Connected to '+connected+' screen'+(connected===1?'':'s')+'.':screens.length?'Waiting for the video connection to start.':'Waiting for receiving screens to accept or come online.';
 }
 async function poll(gen){
  if(!session||gen!==generation)return;
