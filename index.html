@@ -36,6 +36,12 @@ const sb=window.supabase.createClient(url,key);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let user=null,accessToken='',page='home',intent='',session=null,stream=null,remote=null,sourceInfo=null,accepted=false,lookup=null,cursor='0',generation=0,timer=null,audioOn=false,peers=new Map(),ice=new Map(),failures=0;
 const rtcConfig={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+const profiles={
+ sharp:{label:'Sharp text',width:1920,height:1080,fps:30,bitrate:6000000,hint:'detail',preference:'maintain-resolution'},
+ motion:{label:'Smooth motion',width:1920,height:1080,fps:60,bitrate:8000000,hint:'motion',preference:'maintain-framerate'},
+ low:{label:'Lower bandwidth',width:1280,height:720,fps:24,bitrate:2500000,hint:'detail',preference:'balanced'}
+};
+let quality=profiles.sharp;
 function message(s='',error=false){flash.textContent=s;flash.classList.toggle('hidden',!s);flash.classList.toggle('error',error)}
 function header(){account.innerHTML=user?'<span>Signed in</span> <button class="back" data-action="signout" style="margin:0 0 0 8px">Sign out</button>':'Screen casting'}
 async function api(body){
@@ -56,7 +62,7 @@ function render(){
  view.innerHTML='<button class="back" data-action="end">← End receiving</button><section class="card"><div class="eyebrow">'+esc(session?.mode)+' Cast · '+esc(session?.name)+'</div><h2>'+(remote?'Screen connected':'Receiving screen')+'</h2><p>'+(remote?'Live screen sharing is active.':'Enter this code on the casting source.')+'</p>'+(remote?'<video id="remoteVideo" class="video" autoplay playsinline></video><div class="row"><button class="btn secondary" data-action="audio">'+(audioOn?'Mute audio':'Enable audio')+'</button><button class="btn danger" data-action="end">Disconnect</button></div>':'<div class="code">'+esc(session?.code)+'</div><div class="center"><span class="pill">'+(pending?'Connection request':'Waiting for a source')+'</span></div>')+(pending?'<div class="notice"><b>'+esc(sourceInfo.name)+'</b> wants to cast to this screen.<div class="row"><button class="btn" data-action="accept">Accept</button><button class="btn secondary" data-action="decline">Decline</button></div></div>':'')+'</section>';
  const v=document.querySelector('#remoteVideo');if(v&&remote){v.srcObject=remote;v.muted=!audioOn;v.play().catch(()=>{})}return}
  if(page==='source'){
- view.innerHTML='<button class="back" data-action="home">← Home</button><section class="card"><div class="eyebrow">Casting source</div><h2>Connect to a screen</h2><p>Enter the six-digit code shown on the receiving display.</p><form id="findForm"><label for="sourceName">Your display name</label><input id="sourceName" value="Presenter" maxlength="40" required><label for="codeInput">Pairing code</label><div class="row" style="margin-top:0"><input id="codeInput" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required><button class="btn" type="submit">Find screen</button></div></form><div id="result"></div></section>';return}
+ view.innerHTML='<button class="back" data-action="home">← Home</button><section class="card"><div class="eyebrow">Casting source</div><h2>Connect to a screen</h2><p>Enter the six-digit code shown on the receiving display.</p><form id="findForm"><label for="sourceName">Your display name</label><input id="sourceName" value="Presenter" maxlength="40" required><label for="quality">Video quality</label><select id="quality"><option value="sharp">Sharp text · 1080p / 30 fps</option><option value="motion">Smooth motion · 1080p / 60 fps</option><option value="low">Lower bandwidth · 720p / 24 fps</option></select><p id="qualityHelp">Prioritizes readable text. Actual quality depends on your browser and connection.</p><label for="codeInput">Pairing code</label><div class="row" style="margin-top:0"><input id="codeInput" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required><button class="btn" type="submit">Find screen</button></div></form><div id="result"></div></section>';return}
  if(page==='casting'){
  view.innerHTML='<button class="back" data-action="end">← Stop casting</button><section class="card"><div class="eyebrow">Casting source</div><h2>Screen sharing is active</h2><p id="castStatus">Connecting to receiving screens…</p><div id="castList" class="list"></div><button class="btn danger" data-action="end">Stop casting</button></section>';return}
 }
@@ -97,8 +103,18 @@ async function receiveMessage(m){
 async function offerScreen(id){
  if(!stream||peers.has(id))return;
  const pc=peer(id);
- try{for(const t of stream.getTracks())pc.addTrack(t,stream);
- const offer=await pc.createOffer();await pc.setLocalDescription(offer);await signal(id,{type:'offer',description:pc.localDescription.toJSON()});
+ try{const senders=stream.getTracks().map(t=>pc.addTrack(t,stream));
+ const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+ for(const sender of senders){if(sender.track?.kind!=='video')continue;
+  try{
+   const p=sender.getParameters(),settings=sender.track.getSettings();
+   if(!p.encodings?.length)continue;
+   const scale=Math.max(1,(settings.width||quality.width)/quality.width,(settings.height||quality.height)/quality.height);
+   for(const enc of p.encodings){enc.maxBitrate=quality.bitrate;enc.maxFramerate=quality.fps;enc.scaleResolutionDownBy=scale}
+   p.degradationPreference=quality.preference;await sender.setParameters(p);
+  }catch{/* Browser can choose its own encoding settings. */}
+ }
+ await signal(id,{type:'offer',description:pc.localDescription.toJSON()});
  }catch(e){closePeer(id);throw e}
 }
 function castList(screens=[]){
@@ -140,7 +156,9 @@ async function share(){
  if(!lookup)throw new Error('Find a receiving screen first.');
  if(!navigator.mediaDevices?.getDisplayMedia)throw new Error('This browser cannot share a screen. Use a supported desktop browser over HTTPS.');
  const name=document.querySelector('#sourceName')?.value.trim()||'Presenter';
- const capture=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+ quality=profiles[document.querySelector('#quality')?.value]||profiles.sharp;
+ const capture=await navigator.mediaDevices.getDisplayMedia({video:{width:{ideal:quality.width},height:{ideal:quality.height},frameRate:{ideal:quality.fps}},audio:true});
+ try{capture.getVideoTracks()[0].contentHint=quality.hint}catch{}
  try{
  const s=await api({action:'pair',code:lookup.code,name});stream=capture;
  capture.getVideoTracks()[0].onended=()=>end();
@@ -163,7 +181,13 @@ document.addEventListener('click',async e=>{
  if(a==='audio'){audioOn=!audioOn;render();return}
  }catch(err){message(err.message||'Something went wrong.',true)}
 });
-view.addEventListener('change',e=>{if(e.target.id==='mode')document.querySelector('#roomField').classList.toggle('hidden',e.target.value==='private')});
+view.addEventListener('change',e=>{
+ if(e.target.id==='mode')document.querySelector('#roomField').classList.toggle('hidden',e.target.value==='private');
+ if(e.target.id==='quality'){
+  const help=document.querySelector('#qualityHelp');
+  if(help)help.textContent=({sharp:'Prioritizes readable text. Actual quality depends on your browser and connection.',motion:'Prioritizes smoother movement and uses more bandwidth.',low:'Uses less bandwidth for slower connections.'})[e.target.value]||'';
+ }
+});
 view.addEventListener('input',e=>{if(e.target.id==='codeInput'){lookup=null;const result=document.querySelector('#result');if(result)result.innerHTML=''}});
 view.addEventListener('submit',async e=>{
  e.preventDefault();message();const form=e.target;const button=e.submitter;if(button)button.disabled=true;
